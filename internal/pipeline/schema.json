@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://remora.dev/schema/pipeline.json",
+  "title": "Remora pipeline (remora.yml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "jobs"],
+  "properties": {
+    "version": { "const": 1, "description": "Format version. Always 1." },
+    "name": { "type": "string", "description": "Display name (defaults to the pipeline name in Remora)." },
+    "on": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "When builds start automatically. Manual, API and MCP triggers always work.",
+      "properties": {
+        "push": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "Build when new commits land on the tracked branch.",
+          "properties": {
+            "branches": { "$ref": "#/$defs/stringOrList", "description": "Only build these branches." }
+          }
+        },
+        "pull_request": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "Build pull requests (needs the webhook). Pull requests from forks wait for approval and never receive secrets.",
+          "properties": {
+            "branches": { "$ref": "#/$defs/stringOrList", "description": "Only pull requests into these branches." }
+          }
+        }
+      }
+    },
+    "env": { "$ref": "#/$defs/env", "description": "Environment variables for every job." },
+    "jobs": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$" },
+      "additionalProperties": { "$ref": "#/$defs/job" }
+    }
+  },
+  "$defs": {
+    "stringOrList": {
+      "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+    },
+    "env": { "type": "object", "additionalProperties": { "type": "string" } },
+    "duration": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$", "examples": ["90s", "10m", "1h30m"] },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["steps"],
+      "properties": {
+        "name": { "type": "string", "description": "Display name." },
+        "runs-on": { "$ref": "#/$defs/stringOrList", "description": "Labels a machine must all have. A machine's name is also a label. Omit to run anywhere." },
+        "needs": { "$ref": "#/$defs/stringOrList", "description": "Jobs that must succeed first." },
+        "image": { "type": "string", "description": "Run steps inside this container image (machine needs Docker)." },
+        "env": { "$ref": "#/$defs/env" },
+        "if": { "type": "string", "description": "Run only when true, e.g. branch == \"main\". Variables: branch, trigger, sha, pipeline." },
+        "approval": { "const": "required", "description": "Wait for a person to approve before running." },
+        "timeout": { "$ref": "#/$defs/duration", "description": "Fail the job after this long (default 1h)." },
+        "secrets": {
+          "oneOf": [
+            { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]{0,127}$" },
+            { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]{0,127}$" } }
+          ],
+          "description": "Pipeline secrets this job receives as environment variables (set them in Settings → Secrets). Values are masked in logs."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              { "type": "string", "description": "Shorthand for { run: ... }" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["run"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "run": { "type": "string", "description": "Shell script (bash -e, or sh -e)." },
+                  "env": { "$ref": "#/$defs/env" },
+                  "timeout": { "$ref": "#/$defs/duration" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

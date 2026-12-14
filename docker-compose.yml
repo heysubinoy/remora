@@ -1,0 +1,40 @@
+# Remora server + one agent on the same host.
+#
+#   docker compose up -d
+#   docker compose logs server | grep -A2 "admin token"     # first-run sign-in token
+#
+# Then open http://localhost:8080, go to Machines → Add machine → Docker,
+# and put the join token in REMORA_JOIN_TOKEN below (or use the CLI command).
+services:
+  server:
+    build: .
+    image: ghcr.io/heysubinoy/remora:latest
+    command: ["server"]
+    ports:
+      - "8080:8080"
+    environment:
+      REMORA_PUBLIC_URL: ${REMORA_PUBLIC_URL:-http://localhost:8080}
+      # Set to keep secrets decryptable if the volume is restored elsewhere:
+      #   openssl rand -base64 32
+      REMORA_SECRET_KEY: ${REMORA_SECRET_KEY:-}
+      REMORA_POLL_INTERVAL: 30s
+    volumes:
+      - remora-data:/data
+    restart: unless-stopped
+
+  agent:
+    image: ghcr.io/heysubinoy/remora:latest
+    command: ["agent", "--server", "http://server:8080", "--name", "docker-host", "--labels", "linux,docker"]
+    environment:
+      REMORA_JOIN_TOKEN: ${REMORA_JOIN_TOKEN:-}
+    user: root # needs the Docker socket for `image:` jobs
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - remora-agent:/var/lib/remora
+    depends_on: [server]
+    restart: unless-stopped
+    profiles: ["agent"] # start with: docker compose --profile agent up -d
+
+volumes:
+  remora-data:
+  remora-agent:

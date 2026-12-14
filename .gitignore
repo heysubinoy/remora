@@ -1,0 +1,31 @@
+# Secrets — never commit keys or env files
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+.env
+.env.*
+
+# Local data
+/data/
+*.db
+*.db-*
+*.log
+/logs/
+
+# Build output
+/remora
+/remora.exe
+/bin/
+/dist/
+web/node_modules/
+web/dist/
+internal/web/dist/*
+!internal/web/dist/.keep
+
+# Tooling
+*.zip
+/tmp/
+.playwright/
+coverage.out
+*.tsbuildinfo

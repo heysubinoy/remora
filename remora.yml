@@ -1,0 +1,44 @@
+# Remora builds itself. Connect this repository in Remora to run it.
+version: 1
+name: remora
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  go:
+    name: Go tests
+    image: golang:1.26
+    timeout: 20m
+    steps:
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -count=1 ./...
+
+  web:
+    name: UI checks
+    image: node:22
+    timeout: 15m
+    steps:
+      - name: Install
+        run: cd web && npm ci --no-audit --no-fund
+      - name: Typecheck, test, contrast
+        run: cd web && npm run typecheck && npm test && npm run contrast
+
+  image:
+    name: Docker image
+    needs: [go, web]
+    runs-on: docker
+    steps:
+      - run: docker build -t remora:$REMORA_SHA .
+
+  publish:
+    name: Publish
+    needs: image
+    if: branch == "main"
+    approval: required
+    runs-on: docker
+    steps:
+      - run: echo "push remora:$REMORA_SHA to your registry here"
