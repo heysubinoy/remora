@@ -7,7 +7,7 @@ file back to your repository. AI agents can drive it over MCP.
 
 One Go binary: server, web UI, agent and CLI. SQLite by default, no CGO.
 
-![Pipeline editor: graph and YAML side by side](docs/screenshots/editor-selected.png)
+![Selecting a job marks its YAML; editing it in the inspector rewrites the file; a build runs live and stops at the approval gate](docs/screenshots/demo.gif)
 
 ## Try it in one command
 
