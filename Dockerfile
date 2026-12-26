@@ -40,7 +40,10 @@ ENV REMORA_DATA_DIR=/data \
     REMORA_AGENT_HOME=/var/lib/remora
 VOLUME ["/data"]
 EXPOSE 8080
+# The same image runs agents, which serve no HTTP: only probe /readyz when
+# this container is the server.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8080/readyz >/dev/null || exit 1
+  CMD pgrep -f "remora [s]erver" >/dev/null || exit 0; \
+      wget -qO- "http://127.0.0.1:${REMORA_ADDR##*:}/readyz" >/dev/null || exit 1
 ENTRYPOINT ["/sbin/tini", "--", "remora"]
 CMD ["server"]
