@@ -131,7 +131,7 @@ func (s *Server) webhook(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err != nil:
 			s.Log.Error("webhook", "pipeline", p.Slug, "event", event, "err", err)
-			s.recordDelivery(p.ID, event, http.StatusBadGateway, "couldn't fetch the repository: "+err.Error())
+			s.recordDelivery(p.ID, event, statusUpstreamFailed, "couldn't fetch the repository: "+err.Error())
 		case b != nil:
 			s.recordDelivery(p.ID, event, http.StatusCreated, reason)
 		default:
@@ -143,7 +143,7 @@ func (s *Server) webhook(w http.ResponseWriter, r *http.Request) {
 	case res := <-done:
 		switch {
 		case res.err != nil:
-			writeErr(w, http.StatusBadGateway, "couldn't fetch the repository")
+			writeErr(w, statusUpstreamFailed, "couldn't fetch the repository")
 		case res.b != nil:
 			writeJSON(w, http.StatusCreated, map[string]any{"message": res.reason, "build": res.b.ID, "number": res.b.Number})
 		default:

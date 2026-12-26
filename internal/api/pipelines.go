@@ -276,7 +276,7 @@ func (s *Server) getPipelineFile(w http.ResponseWriter, r *http.Request) {
 	}
 	head, err := s.E.Repos.Head(r.Context(), src)
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, "Couldn't reach the repository: "+err.Error())
+		writeErr(w, statusUpstreamFailed, "Couldn't reach the repository: "+err.Error())
 		return
 	}
 	resp := fileResp{Path: p.Path, Commit: head}
@@ -285,7 +285,7 @@ func (s *Server) getPipelineFile(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, repo.ErrFileNotFound):
 		resp.Content = starterPipeline
 	case err != nil:
-		writeErr(w, http.StatusBadGateway, err.Error())
+		writeErr(w, statusUpstreamFailed, err.Error())
 		return
 	default:
 		resp.Exists = true
@@ -344,7 +344,7 @@ func (s *Server) putPipelineFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, "Commit failed: "+err.Error())
+		writeErr(w, statusUpstreamFailed, "Commit failed: "+err.Error())
 		return
 	}
 	// Our own commit shouldn't also be picked up by the push poller.
@@ -469,7 +469,7 @@ func (s *Server) triggerBuild(w http.ResponseWriter, r *http.Request) {
 	}
 	b, err := s.E.Trigger(r.Context(), p, engine.TriggerOpts{Trigger: trigger, Actor: actor(r), SHA: req.SHA})
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, err.Error())
+		writeErr(w, statusUpstreamFailed, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusCreated, b)
@@ -543,7 +543,7 @@ func (s *Server) retryBuild(w http.ResponseWriter, r *http.Request) {
 			s.writeStoreErr(w, err, "build")
 			return
 		}
-		writeErr(w, http.StatusBadGateway, err.Error())
+		writeErr(w, statusUpstreamFailed, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusCreated, b)

@@ -260,7 +260,7 @@ func (s *Server) probeSSH(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	res, err := t.Probe(ctx)
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, err.Error())
+		writeErr(w, statusUpstreamFailed, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -289,7 +289,7 @@ func (s *Server) createSSHMachine(w http.ResponseWriter, r *http.Request) {
 	t := req.target()
 	res, err := t.Probe(ctx)
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, err.Error())
+		writeErr(w, statusUpstreamFailed, err.Error())
 		return
 	}
 	sealed, err := s.E.Box.Seal(req.PrivateKey)

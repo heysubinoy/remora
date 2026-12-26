@@ -268,3 +268,9 @@ func (s *Server) publicURL(r *http.Request) string {
 	}
 	return scheme + "://" + r.Host
 }
+
+// statusUpstreamFailed answers "a system Remora depends on (a Git host, an SSH
+// server) failed". It is 424 rather than 502 on purpose: reverse proxies such
+// as Cloudflare and nginx replace 502/503/504 bodies with their own error
+// pages, which would hide the explanation people need to fix the problem.
+const statusUpstreamFailed = http.StatusFailedDependency
