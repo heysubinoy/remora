@@ -894,8 +894,32 @@ func (e *Engine) BuildPullRequest(ctx context.Context, p *store.Pipeline, pr Pul
 		return nil, "", err
 	}
 	reason := fmt.Sprintf("started build #%d for pull request #%d", b.Number, pr.Number)
+	if n := e.cancelSuperseded(ctx, p.ID, pr.Number, b); n > 0 {
+		reason += fmt.Sprintf(", cancelled %d older build(s) of it", n)
+	}
 	if pr.Fork {
 		reason += " (from a fork: waiting for approval, no secrets)"
 	}
 	return b, reason, nil
+}
+
+// cancelSuperseded cancels unfinished builds of the same pull request that
+// are older than b: once a PR has a new head commit, results for its old
+// commits are noise, and they hold machines the new build needs.
+func (e *Engine) cancelSuperseded(ctx context.Context, pipelineID string, pr int, b *store.Build) int {
+	active, err := e.Store.ActivePRBuilds(ctx, pipelineID, pr)
+	if err != nil {
+		e.Log.Error("find superseded builds", "err", err)
+		return 0
+	}
+	n := 0
+	for _, old := range active {
+		if old.Number >= b.Number {
+			continue
+		}
+		if err := e.Cancel(ctx, old.ID, fmt.Sprintf("remora (superseded by #%d)", b.Number)); err == nil {
+			n++
+		}
+	}
+	return n
 }
