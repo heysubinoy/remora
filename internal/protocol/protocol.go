@@ -21,6 +21,9 @@ type RegisterRequest struct {
 	Name      string   `json:"name"`
 	Labels    []string `json:"labels"`
 	Facts     Facts    `json:"facts"`
+	// Slots is how many jobs the agent runs at once; it becomes the machine's
+	// starting concurrency (still adjustable in the UI).
+	Slots int `json:"slots,omitempty"`
 }
 
 type RegisterResponse struct {

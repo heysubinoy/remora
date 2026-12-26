@@ -110,7 +110,7 @@ func (a *Agent) register(ctx context.Context, o Options) error {
 		name, _ = os.Hostname()
 	}
 	var resp protocol.RegisterResponse
-	err := a.call(ctx, http.MethodPost, "/agent/v1/register", "", protocol.RegisterRequest{JoinToken: o.JoinToken, Name: name, Labels: o.Labels, Facts: Facts()}, &resp)
+	err := a.call(ctx, http.MethodPost, "/agent/v1/register", "", protocol.RegisterRequest{JoinToken: o.JoinToken, Name: name, Labels: o.Labels, Facts: Facts(), Slots: o.Slots}, &resp)
 	if err != nil {
 		return fmt.Errorf("register: %w", err)
 	}
