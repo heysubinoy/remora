@@ -201,3 +201,42 @@ func TestPullRequestBuilds(t *testing.T) {
 		t.Fatalf("fork build: %s\n%s", b.Status, log)
 	}
 }
+
+func TestNewPullRequestCommitCancelsOlderBuilds(t *testing.T) {
+	h := newHarness(t, "version: 1\non:\n  pull_request:\njobs:\n  a:\n    steps: [echo hi]\n")
+	var p store.Pipeline
+	h.do("POST", "/api/v1/pipelines", h.admin, map[string]any{"name": "App", "repoUrl": h.repo}, &p)
+	var info struct{ Secret string }
+	h.do("GET", "/api/v1/pipelines/"+p.ID+"/webhook", h.admin, nil, &info)
+	h.secret = info.Secret
+	git := func(args ...string) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = h.repo
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %s", args, out)
+		}
+	}
+	event := func(sha string) (int, map[string]any) {
+		git("update-ref", "refs/pull/3/head", sha)
+		return h.hook(p.ID, map[string]string{"X-GitHub-Event": "pull_request", "X-Hub-Signature-256": "SIGN"}, map[string]any{
+			"action": "synchronize", "number": 3, "pull_request": map[string]any{
+				"title": "WIP", "user": map[string]any{"login": "ada"},
+				"head": map[string]any{"sha": sha, "ref": "wip", "repo": map[string]any{"full_name": "acme/app"}},
+				"base": map[string]any{"ref": "main", "repo": map[string]any{"full_name": "acme/app"}},
+			}})
+	}
+	git("checkout", "--quiet", "-b", "wip")
+	first := h.commit("a.txt", "1\n", "first")
+	_, out := event(first) // no machines: stays queued
+	oldID := out["build"].(string)
+	second := h.commit("a.txt", "2\n", "second")
+	code, out := event(second)
+	if code != 201 || !strings.Contains(out["message"].(string), "cancelled 1 older") {
+		t.Fatalf("second event: %d %v", code, out)
+	}
+	var old store.Build
+	h.do("GET", "/api/v1/builds/"+oldID, h.admin, nil, &old)
+	if old.Status != store.BuildCancelled || !strings.Contains(old.Jobs[0].Error, "superseded by #2") {
+		t.Fatalf("old build: %s %q", old.Status, old.Jobs[0].Error)
+	}
+}

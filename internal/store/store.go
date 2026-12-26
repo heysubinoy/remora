@@ -1070,3 +1070,22 @@ func (s *Store) SealedSecrets(ctx context.Context, pipelineID string, names []st
 func (s *Store) FindBuild(ctx context.Context, pipelineID, sha, trigger string) (*Build, error) {
 	return scanBuild(s.db.QueryRowContext(ctx, `SELECT `+buildCols+` FROM builds b JOIN pipelines p ON p.id = b.pipeline_id WHERE b.pipeline_id=? AND b.sha=? AND b.trigger=? ORDER BY b.number DESC LIMIT 1`, pipelineID, sha, trigger))
 }
+
+// ActivePRBuilds returns unfinished builds of a pull request, newest first.
+func (s *Store) ActivePRBuilds(ctx context.Context, pipelineID string, pr int) ([]*Build, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+buildCols+` FROM builds b JOIN pipelines p ON p.id = b.pipeline_id
+WHERE b.pipeline_id=? AND b.pr_number=? AND b.status NOT IN ('success','failed','cancelled') ORDER BY b.number DESC`, pipelineID, pr)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Build
+	for rows.Next() {
+		b, err := scanBuild(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}

@@ -260,7 +260,7 @@ func (s *Server) probeSSH(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	res, err := t.Probe(ctx)
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, err.Error())
+		writeErr(w, statusUpstreamFailed, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
@@ -289,7 +289,7 @@ func (s *Server) createSSHMachine(w http.ResponseWriter, r *http.Request) {
 	t := req.target()
 	res, err := t.Probe(ctx)
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, err.Error())
+		writeErr(w, statusUpstreamFailed, err.Error())
 		return
 	}
 	sealed, err := s.E.Box.Seal(req.PrivateKey)
@@ -399,6 +399,7 @@ func (s *Server) agentRegister(w http.ResponseWriter, r *http.Request) {
 		JoinToken string   `json:"joinToken"`
 		Name      string   `json:"name"`
 		Labels    []string `json:"labels"`
+		Slots     int      `json:"slots"`
 		Facts     struct {
 			OS         string   `json:"os"`
 			Arch       string   `json:"arch"`
@@ -423,7 +424,7 @@ func (s *Server) agentRegister(w http.ResponseWriter, r *http.Request) {
 	agentTok := secret.NewToken(secret.PrefixAgent)
 	m := &store.Machine{
 		Kind: store.MachineAgent, Labels: labels, AutoLabels: engine.SplitLabels(strings.Join(req.Facts.AutoLabels, ",")),
-		OS: req.Facts.OS, Arch: req.Facts.Arch, Hostname: req.Facts.Hostname, Version: req.Facts.Version, Concurrency: 1,
+		OS: req.Facts.OS, Arch: req.Facts.Arch, Hostname: req.Facts.Hostname, Version: req.Facts.Version, Concurrency: min(max(req.Slots, 1), 64),
 	}
 	// Pick a free name: web-1, web-2, ...
 	for i := 0; i < 50; i++ {

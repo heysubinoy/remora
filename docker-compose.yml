@@ -31,6 +31,10 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - remora-agent:/var/lib/remora
+      # `image:` jobs start sibling containers on the host's Docker, which mounts
+      # the job workspace by path. Bind it at the same path on both sides so
+      # the path the agent sees is also valid for the host.
+      - /var/lib/remora/work:/var/lib/remora/work
     depends_on: [server]
     restart: unless-stopped
     profiles: ["agent"] # start with: docker compose --profile agent up -d
